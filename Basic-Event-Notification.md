@@ -17,9 +17,13 @@ for the
 The code for the sample is broken into two main sections.
 
 The first section is responsible for registering a callback to receive
-notifications for ``misp_json_event`` MISP ZeroMQ notifications:
+notifications for ``misp_json`` MISP ZeroMQ notifications:
 
 ```python
+EVENT_TOPIC = "/opendxl-misp/event/zeromq-notifications/misp_json"
+
+...
+
 # Create the client
 with DxlClient(config) as client:
 
@@ -28,33 +32,23 @@ with DxlClient(config) as client:
 
     logger.info("Connected to DXL fabric.")
 
-    # Create the new event request
-    request_topic = "/opendxl-misp/service/misp-api/new_event"
-    new_event_request = Request(request_topic)
+    # Create and add event listener
+    class MyEventCallback(EventCallback):
+        def on_event(self, event):
+            event_payload_dict = MessageUtils.json_payload_to_dict(event)
+            # Check the event payload to see if the OpenDXL event was triggered
+            # by the new MISP event that the sample created.
+            if "Event" in event_payload_dict and \
+                "info" in event_payload_dict["Event"] and \
+                event_payload_dict["Event"]["info"] == \
+                    "OpenDXL MISP event notification example":
+                # Print the payload for the received event
+                print("Received event:\n{}".format(
+                    MessageUtils.dict_to_json(event_payload_dict,
+                                              pretty_print=True)))
 
-    # Set the payload for the new event request
-    MessageUtils.dict_to_json_payload(new_event_request, {
-        "distribution": 3,
-        "info": "OpenDXL MISP new event example",
-        "analysis": 1,
-        "threat_level_id": 3
-    })
-
-    # Send the new event request
-    new_event_response = client.sync_request(new_event_request, timeout=30)
-
-    if new_event_response.message_type != Message.MESSAGE_TYPE_ERROR:
-        # Display results for the new event request
-        new_event_response_dict = MessageUtils.json_payload_to_dict(
-            new_event_response)
-        print("Response to the new event request:\n{}".format(
-            MessageUtils.dict_to_json(new_event_response_dict,
-                                      pretty_print=True)))
-    else:
-        print("Error invoking service with topic '{}': {} ({})".format(
-            request_topic, new_event_response.error_message,
-            new_event_response.error_code))
-        exit(1)
+    # Register the callback with the client
+    client.add_event_callback(EVENT_TOPIC, MyEventCallback())
 ```
 
 When a notification is received, the contents of the event are displayed.
@@ -110,31 +104,39 @@ Create new MISP event and wait for notification via ZeroMQ ...
 Received event:
 {
     "Event": {
+        "Attribute": [],
+        "Galaxy": [],
+        "Object": [],
+        "Org": {
+            "id": "1",
+            "name": "ORGNAME",
+            "uuid": "5ad76731-5170-4bda-88fe-0179ac110002"
+        },
+        "Orgc": {
+            "id": "1",
+            "name": "ORGNAME",
+            "uuid": "5ad76731-5170-4bda-88fe-0179ac110002"
+        },
+        "RelatedEvent": [],
+        "ShadowAttribute": [],
         "analysis": "1",
         "attribute_count": "0",
-        "date": "2018-04-09",
+        "date": "2018-09-27",
         "disable_correlation": false,
         "distribution": "3",
-        "id": "172",
+        "extends_uuid": "",
+        "id": "175",
         "info": "OpenDXL MISP event notification example",
         "locked": false,
         "org_id": "1",
         "orgc_id": "1",
         "proposal_email_lock": false,
-        "publish_timestamp": "0",
-        "published": false,
+        "publish_timestamp": "1538008974",
+        "published": true,
         "sharing_group_id": "0",
         "threat_level_id": "3",
-        "timestamp": "1523288047",
-        "user_id": "1",
-        "uuid": "5acb87ef-8c9c-4347-b0c1-196cac110002"
-    },
-    "EventTag": [],
-    "Orgc": {
-        "id": "1",
-        "name": "ORGNAME",
-        "uuid": "5ac3c55a-41a4-4294-adf3-00f8ac110003"
-    },
-    "action": "add"
+        "timestamp": "1538008973",
+        "uuid": "5bac278d-b910-4912-9b3f-03f7ac110005"
+    }
 }
 ```
